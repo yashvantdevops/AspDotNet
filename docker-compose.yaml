@@ -1,0 +1,55 @@
+services:
+  web:
+    build:
+      context: app/aspnetapp
+      dockerfile: Dockerfile
+    image: aspnet-mssql_web:1.0
+    container_name: aspnet-mssql_web
+    restart: always
+    env_file:
+      - ./.env
+    ports:
+      - "80:80"
+    environment:
+      - ConnectionStrings__DefaultConnection=Server=${MSSQL_HOST},${MSSQL_PORT};Database=${MSSQL_DB};User Id=${MSSQL_USER};Password=${MSSQL_PASSWORD};TrustServerCertificate=True;
+    depends_on:
+      - db
+    networks:
+      - aspnet_network
+    # optional: add a named volume for app logs or persistent files
+    volumes:
+      - web_logs:/app/logs
+
+  db:
+    image: mcr.microsoft.com/azure-sql-edge:1.0.4
+    container_name: aspnet-mssql_db
+    env_file:
+      - ./.env
+    environment:
+      ACCEPT_EULA: "Y"
+      SA_PASSWORD: ${MSSQL_PASSWORD}
+    restart: always
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/mssql-tools/bin/sqlcmd -S localhost -U sa -P example_123 -Q 'SELECT 1' || exit 1"]
+      interval: 10s
+      retries: 10
+      start_period: 10s
+      timeout: 3s
+    ports:
+      - "1433:1433"
+    volumes:
+      - mssql_data:/var/opt/mssql
+    networks:
+      - aspnet_network
+
+volumes:
+  mssql_data:
+    name: aspnet-mssql_mssql_data
+  web_logs:
+    name: aspnet-mssql_web_logs
+
+networks:
+  aspnet_network:
+    name: aspnet-mssql_network
+
+
